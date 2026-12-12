@@ -17,7 +17,8 @@ class GameRoom {
     }
     const random = crypto.getRandomValues(new Uint32Array(4));
     this.code = code || String(100000 + random[0] % 900000);
-    const address = 'hw07-othello-1-' + this.code;
+    // Keep clients using the earlier restart-only protocol out of these rooms.
+    const address = 'hw07-othello-2-' + this.code;
     const id = this.host ? address : 'guest-' + random.join('-');
     this.attempts++;
     const peer = this.peer = new this.api.Peer(id, { secure: true });

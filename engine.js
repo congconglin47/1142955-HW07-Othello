@@ -52,6 +52,32 @@ function createEngine() {
     return { side: again.length ? lastSide : EMPTY, moves: again, passed: again.length ? -lastSide : EMPTY };
   }
 
+  // play() returns a new board, so earlier turns can be kept without copying.
+  // A forced pass may leave several replies after a player's last decision.
+  function createHistory() {
+    const moves = [];
+    function target(side) {
+      for (let i = moves.length - 1; i >= 0; i--) {
+        if (moves[i].turn.side === side) return i;
+      }
+      return -1;
+    }
+    return {
+      get length() { return moves.length; },
+      record(board, turn, index) {
+        moves.push({ board, turn, index, lastMove: moves.at(-1)?.index ?? -1 });
+      },
+      target,
+      undo(side) {
+        const i = target(side);
+        if (i < 0) return null;
+        const position = moves[i];
+        moves.length = i;
+        return position;
+      }
+    };
+  }
+
   function score(board) {
     let black = 0, white = 0;
     for (const piece of board) {
@@ -146,7 +172,7 @@ function createEngine() {
     return best.index;
   }
 
-  return { BLACK, WHITE, EMPTY, initialBoard, legalMoves, play, nextTurn, score, chooseMove };
+  return { BLACK, WHITE, EMPTY, initialBoard, legalMoves, play, nextTurn, createHistory, score, chooseMove };
 }
 
 if (typeof module !== 'undefined') module.exports = createEngine();

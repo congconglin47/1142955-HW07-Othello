@@ -9,12 +9,16 @@ const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const pending = new Set();
 let board, turn, busy, worker, lastMove, cursor, preview;
 let room = null, online = false, localSide = BLACK;
-let round = 0, ply = 0, requested = false;
+let round = 0, moves, requested = null, queuedRequest = null;
 const incoming = [];
-let restartQueued = false;
 
 function canPlay() {
   return !busy && !requested && turn.side === localSide && (!online || room?.connected);
+}
+
+function canUndo() {
+  return turn.side !== EMPTY && !requested && (!online || (room?.connected && !busy)) &&
+    moves.target(localSide) >= 0;
 }
 
 // Discard all work belonging to the old game, even during search or animation.
@@ -76,7 +80,7 @@ const cells = Array.from({ length: 64 }, (_, index) => {
     if (!canPlay()) return;
     const move = turn.moves.find(item => item.index === index);
     if (!move) return;
-    if (online && !room.send({ type: 'move', round, ply, index })) return;
+    if (online && !room.send({ type: 'move', round, ply: moves.length, index })) return;
     setCursor(index);
     makeMove(move);
   });
@@ -100,6 +104,7 @@ function piece(side) {
 }
 
 function renderMoves() {
+  get('undo').disabled = !canUndo();
   const choices = new Set(canPlay() ? turn.moves.map(m => m.index) : []);
   grid.classList.toggle('hints', get('hints').checked);
   cells.forEach((cell, i) => {
@@ -132,14 +137,17 @@ function renderStatus() {
   get('turn').classList.toggle('thinking', theirs && !requested);
   get('turn').textContent = theirs ? (online ? '等待對手' : '電腦思考中') : '輪到你了';
   get('pass').textContent = turn.passed ? (theirs ? '你' : other) + '無棋可下，跳過一回合' : '';
-  if (requested) get('turn').textContent = '等待同意';
+  if (requested) {
+    get('turn').textContent = '等待同意';
+    get('pass').textContent = requested.action === 'undo' ? '已送出悔棋請求' : '已送出重開邀請';
+  }
 }
 
 function makeMove(move) {
   clearPreview();
   busy = true;
   const side = turn.side;
-  ply++;
+  moves.record(board, turn, move.index);
   lastMove = move.index;
   board = engine.play(board, side, move);
   const disc = piece(side);
@@ -178,8 +186,12 @@ function makeMove(move) {
       if (online) consumeMove();
       else if (turn.side === WHITE) computerTurn();
     }
-    // A faster opponent can request a rematch during our last animation.
-    if (room && !busy && restartQueued) offerRestart();
+    // Resolve requests only after any moves sent before them have finished.
+    if (room && !busy && queuedRequest) {
+      const request = queuedRequest;
+      queuedRequest = null;
+      handleRequest(request);
+    }
   }, duration);
 }
 
@@ -218,29 +230,41 @@ function computerTurn() {
   }
 }
 
-function newGame() {
+// Invalidate old packets and scheduled moves when opening or restoring a turn.
+function showPosition(position) {
   cancelTurn();
   closeDialogs();
   round++;
-  ply = 0;
   incoming.length = 0;
-  restartQueued = false;
-  setRequested(false);
-  board = engine.initialBoard();
-  turn = engine.nextTurn(board, WHITE);
-  lastMove = -1;
+  queuedRequest = null;
+  setRequested(null);
+  ({ board, turn, lastMove } = position);
   busy = false;
   get('end').disabled = false;
   cells.forEach((cell, i) => {
     cell.replaceChildren();
     if (board[i]) cell.append(piece(board[i]));
   });
-  setCursor(turn.moves[0].index);
+  setCursor(position.index ?? turn.moves[0].index);
   renderMoves();
   renderScore();
   renderStatus();
   sound.setActive(true);
+}
+
+function newGame() {
+  moves = engine.createHistory();
+  const board = engine.initialBoard();
+  showPosition({ board, turn: engine.nextTurn(board, WHITE), lastMove: -1 });
   sound.play('new');
+}
+
+function undo(side) {
+  const position = moves.undo(side);
+  if (!position) return;
+  showPosition(position);
+  get('pass').textContent = side === localSide ? '已悔棋，請重新落子' : '對手已悔棋';
+  sound.play('tap');
 }
 
 function finish(natural, reason = '遊戲已結束') {
@@ -248,12 +272,12 @@ function finish(natural, reason = '遊戲已結束') {
   if (!natural) {
     room?.close();
     room = null;
-    setRequested(false);
+    setRequested(null);
   }
   busy = false;
   turn = { side: EMPTY, moves: [] };
   get('end').disabled = !room;
-  get('new').disabled = requested || (online && !room);
+  get('new').disabled = !!requested || (online && !room);
   get('result-new').hidden = online && !room;
   get('turn').classList.remove('thinking');
   get('pass').textContent = '';
@@ -325,6 +349,7 @@ function startMatch(host, code) {
   get('black-name').textContent = online ? (host ? '你' : '對手') : '玩家';
   get('white-name').textContent = online ? (host ? '對手' : '你') : '電腦';
   get('result-new').textContent = online ? '邀請再戰' : '重新開始';
+  get('undo').title = online ? '請求對手同意退回你上次落子前' : '退回你上次落子前';
   view('play');
   newGame();
 }
@@ -361,7 +386,7 @@ function connect(code) {
       if (busy && !engine.nextTurn(board, turn.side).side) finish(true);
       if (turn.side === EMPTY) {
         room = null;
-        setRequested(false);
+        setRequested(null);
         get('new').disabled = true;
         get('end').disabled = true;
         get('result-new').hidden = true;
@@ -381,27 +406,51 @@ function connect(code) {
 function receive(packet) {
   if (packet.round !== round) return;
   if (packet.type === 'move') {
-    if (packet.ply !== ply + incoming.length || packet.ply >= 60) return;
+    if (packet.ply !== moves.length + incoming.length || packet.ply >= 60) return;
     incoming.push(packet.index);
     consumeMove();
-  } else if (packet.type === 'restart') {
-    if (requested) return newGame();
-    if (busy) restartQueued = true;
-    else offerRestart();
-  } else if (packet.type === 'decline' && requested) {
-    setRequested(false);
+  } else if (packet.type === 'request' && ['restart', 'undo'].includes(packet.action)) {
+    if (busy && !requested) queuedRequest = packet;
+    else handleRequest(packet);
+  } else if (packet.type === 'reply' && requested &&
+      packet.action === requested.action && packet.ply === requested.ply) {
+    const isUndo = requested.action === 'undo';
+    if (packet.accepted === true) {
+      if (!isUndo) return newGame();
+      if (packet.ply === moves.length && turn.side !== EMPTY) return undo(localSide);
+      return finish(false, '棋局不同步');
+    }
+    setRequested(null);
     if (turn.side !== EMPTY) renderStatus();
     renderMoves();
-    get('pass').textContent = '對手婉拒了重開邀請';
+    get('pass').textContent = packet.stale ? '棋局已更新，請再試一次' :
+      isUndo ? '對手婉拒了悔棋請求' : '對手婉拒了重開邀請';
   }
 }
 
-function offerRestart() {
-  restartQueued = false;
-  if (requested) return newGame();
-  ask('對手想重新開始', '同意後，雙方會在原房間重新開局。', '同意重開', '拒絕',
-    () => { if (room.send({ type: 'restart', round })) newGame(); },
-    () => room.send({ type: 'decline', round }));
+function handleRequest({ action, ply }) {
+  const isUndo = action === 'undo';
+  const target = moves.target(-localSide);
+  const reply = (accepted, stale = false) =>
+    room.send({ type: 'reply', action, round, ply, accepted, stale });
+  // A move may have crossed the undo request in transit. A new request
+  // must refer to the position both players can see before they consent.
+  if (isUndo && (ply !== moves.length || target < 0 || turn.side === EMPTY)) {
+    return reply(false, true);
+  }
+  if (requested) {
+    if (!isUndo && requested.action === 'restart') return newGame();
+    return reply(false, true);
+  }
+  ask(isUndo ? '對手想悔棋' : '對手想重新開始',
+    isUndo ? '將撤回最近 ' + (ply - target) + ' 手，讓對手重新落子。' : '同意後，雙方會在原房間重新開局。',
+    isUndo ? '同意悔棋' : '同意重開', '拒絕',
+    () => {
+      if (!reply(true)) return;
+      if (isUndo) undo(-localSide);
+      else newGame();
+    },
+    () => reply(false));
 }
 
 // An opponent with reduced motion can reply before the local flip completes.
@@ -413,16 +462,19 @@ function consumeMove() {
   makeMove(move);
 }
 
-function setRequested(value) {
-  requested = value;
-  get('new').disabled = value;
-  get('restart-label').textContent = value ? '等待同意' : '重新開始';
+function setRequested(request) {
+  requested = request;
+  get('new').disabled = !!request;
+  get('restart-label').textContent = request?.action === 'restart' ? '等待同意' : '重新開始';
+  get('undo-label').textContent = request?.action === 'undo' ? '等待中' : '悔棋';
 }
 
-function restart() {
-  if (!online) return newGame();
-  if (!room || requested || !room.send({ type: 'restart', round })) return;
-  setRequested(true);
+function requestChange(action) {
+  if (action === 'undo' && !canUndo()) return;
+  if (!online) return action === 'undo' ? undo(localSide) : newGame();
+  const request = { type: 'request', action, round, ply: moves.length };
+  if (!room || requested || !room.send(request)) return;
+  setRequested(request);
   clearPreview();
   if (turn.side !== EMPTY) renderStatus();
   renderMoves();
@@ -458,15 +510,22 @@ get('copy').addEventListener('click', async () => {
   }
 });
 get('home').addEventListener('click', () => {
-  if (!room && (!turn.side || !ply)) return goHome();
+  if (!room && (!turn.side || !moves.length)) return goHome();
   ask('返回首頁？', online ? '離開房間會結束雙方的對局。' : '目前的對局將結束。', '返回首頁', '留在棋局', goHome);
 });
-get('new').addEventListener('click', restart);
+get('undo').addEventListener('click', () => requestChange('undo'));
+document.addEventListener('keydown', event => {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.shiftKey ||
+      event.key.toLowerCase() !== 'z' || get('game').hidden || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  if (!event.repeat) requestChange('undo');
+});
+get('new').addEventListener('click', () => requestChange('restart'));
 get('end').addEventListener('click', () => finish(false));
 get('result').addEventListener('submit', event => {
   event.preventDefault();
   get('result').close();
-  if (event.submitter.value === 'new') restart();
+  if (event.submitter.value === 'new') requestChange('restart');
   if (event.submitter.value === 'home') goHome();
 });
 get('rules').addEventListener('click', () => {

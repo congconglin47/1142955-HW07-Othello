@@ -1,8 +1,61 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  BLACK, WHITE, EMPTY, initialBoard, score, nextTurn, play, legalMoves, chooseMove
+  BLACK, WHITE, EMPTY, initialBoard, score, nextTurn, play, legalMoves, chooseMove, createHistory
 } = require('../engine.js');
+
+test('悔棋退回本人上次落子前，能連續撤回並改走其他位置', () => {
+  const history = createHistory();
+  assert.equal(history.undo(BLACK), null);
+  let board = initialBoard();
+  let turn = nextTurn(board, WHITE);
+  function take(move) {
+    history.record(board, turn, move.index);
+    board = play(board, turn.side, move);
+    turn = nextTurn(board, turn.side);
+  }
+  take(turn.moves[0]);
+  assert.equal(history.target(WHITE), -1);
+  take(turn.moves[0]);
+  const before = { board, turn };
+  const alternate = turn.moves[1];
+  take(turn.moves[0]);
+  take(turn.moves[0]);
+  const back = history.undo(BLACK);
+  assert.equal(history.length, 2);
+  assert.equal(back.lastMove, 18);
+  assert.deepEqual(back.board, before.board);
+  assert.deepEqual(back.turn, before.turn);
+  ({ board, turn } = back);
+  take(alternate);
+  assert.equal(history.undo(BLACK).index, alternate.index);
+  const first = history.undo(BLACK);
+  assert.deepEqual(first.board, initialBoard());
+  assert.equal(first.lastMove, -1);
+  assert.equal(history.length, 0);
+});
+
+test('遇到自動跳過時，依實際落子方決定撤回手數', () => {
+  const history = createHistory();
+  let board = initialBoard();
+  let turn = nextTurn(board, WHITE);
+  while (turn.side && !turn.passed) {
+    const move = turn.moves[0];
+    history.record(board, turn, move.index);
+    board = play(board, turn.side, move);
+    turn = nextTurn(board, turn.side);
+  }
+  assert.ok(turn.passed);
+  history.record(board, turn, turn.moves[0].index);
+  assert.equal(history.target(turn.side), history.length - 1);
+  assert.equal(history.target(turn.passed), history.length - 3);
+  const back = history.undo(turn.side);
+  assert.equal(back.turn.passed, turn.passed);
+  assert.deepEqual(back.board, board);
+  const prior = history.undo(turn.passed);
+  assert.equal(prior.turn.side, turn.passed);
+  assert.equal(score(prior.board).empty, score(board).empty + 2);
+});
 
 test('黑棋先手，開局只有 D3、C4、F5、E6 可以落子', () => {
   const board = initialBoard();

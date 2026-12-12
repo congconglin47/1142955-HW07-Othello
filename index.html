@@ -6,13 +6,13 @@
   <meta name="theme-color" content="#151d58">
   <title>黑白棋</title>
   <link rel="icon" href="assets/white.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="engine.js" defer></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="engine.js?v=3" defer></script>
   <script src="audio.js" defer></script>
   <script src="vendor/peerjs-1.5.5.min.js" defer></script>
-  <script src="room.js" defer></script>
+  <script src="room.js?v=3" defer></script>
   <script src="cover.js" defer></script>
-  <script src="game.js?v=2" defer></script>
+  <script src="game.js?v=3" defer></script>
 </head>
 <body data-view="home">
   <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
@@ -24,6 +24,9 @@
     </symbol>
     <symbol id="help" viewBox="0 0 16 16">
       <path d="M5 1h6v1h2v2h1v3h-1v1h-2v1H9v2H6V8h1V7h2V6h2V4H5v2H2V3h1V2h2zM6 12h3v3H6z"/>
+    </symbol>
+    <symbol id="undo-arrow" viewBox="0 0 16 16">
+      <path d="M5 1h2v4h4v1h2v1h1v2h1v5h-2v-3h-1v-1h-1V9h-1V8H7v4H5v-2H3V8H1V7H0V6h1V5h2V3h2z"/>
     </symbol>
     <symbol id="restart" viewBox="0 0 16 16">
       <path d="M1 2h2v2h1V3h2V2h6v1h2v2h1v2h1v4h-1v2h-2v1h-2v1H6v-1H4v-1H3v-2H2V9h3v2h1v1h5v-1h1v-1h1V7h-1V6h-1V5H7v1H6v1h2v1H1z"/>
@@ -128,6 +131,9 @@
           <label>落子提示<input id="hints" type="checkbox" role="switch" checked></label>
         </div>
       </div>
+      <button id="undo" class="pixel action" disabled aria-keyshortcuts="Control+z Meta+z" title="退回你上次落子前">
+        <svg aria-hidden="true"><use href="#undo-arrow"/></svg><span id="undo-label">悔棋</span>
+      </button>
       <button id="new" class="pixel action primary">
         <svg aria-hidden="true"><use href="#restart"/></svg><span id="restart-label">重新開始</span>
       </button>
@@ -142,6 +148,7 @@
     <p>輪到你時，點選綠色光點落子。金色框線標示上一手的位置。</p>
     <p>新棋子與己方棋子之間，橫、直或斜向夾住的對手棋子都會翻面。每一步至少要翻一顆。</p>
     <p>無處可下時自動跳過。雙方都無法落子時，棋子多的一方獲勝。</p>
+    <p>按「悔棋」或 Ctrl + Z（Mac 用 ⌘ + Z）可退回你上次落子前。線上對弈須等對手同意。</p>
     <p>也可用方向鍵移動，按 Enter 或空白鍵落子。</p>
     <form method="dialog"><button class="pixel action primary">知道了</button></form>
   </dialog>
