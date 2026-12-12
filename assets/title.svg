@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-3 -2 64 24" shape-rendering="crispEdges">
+  <defs>
+    <linearGradient id="light" gradientUnits="userSpaceOnUse" x2="0" y2="18">
+      <stop offset="0" stop-color="#fffef4"/>
+      <stop offset=".64" stop-color="#fffef4"/>
+      <stop offset=".64" stop-color="#e5edff"/>
+      <stop offset=".89" stop-color="#e5edff"/>
+      <stop offset=".89" stop-color="#c7d7ff"/>
+    </linearGradient>
+    <g id="title">
+      <path fill-rule="evenodd" d="M1 0h15v8h-6v1h6v2h-6v1h7v2H0v-2h7v-1H1V9h6V8H1zM3.5 2v4h4V2zM9.5 2v4h4V2z"/>
+      <path d="M4 3h1.5v1H6v1.5H4.5v-1H4zM11.5 3H13v1.5h-.5v1H11V4h.5zM1 15h3v2H3v1H0v-2h1zM5 15h3v3H5zM9 15h3v3H9zM13 15h3v1h1v2h-3v-1h-1z"/>
+      <path fill-rule="evenodd" d="M27 0h4v2h-1v1h7v15h-3v-1H24v1h-3V3h5V2h1zM24 6v3h10V6zM24 11.5V15h10v-3.5z"/>
+      <path d="M43 0h2.5v4H47v2h-1.5v1H46v1h1v3h-1v-1h-.5v8H43v-7h-1v2h-2v-3h1V8h1V6h-2V4h3z"/>
+      <path fill-rule="evenodd" d="M48.5 0H51v2h3V0h2.5v2H58v2h-1.5v8H58v2H47v-2h1.5V4H47V2h1.5zM51 4v1.5h3V4zM51 7v1.5h3V7zM51 10v2h3v-2z"/>
+      <path d="M49 15h3v2h-2v1h-3v-2h2zM53 15h3v1h2v2h-3v-1h-2z"/>
+    </g>
+  </defs>
+  <g fill="#0b1236" stroke="#0b1236" stroke-width="2.5">
+    <use href="#title" y="2.2"/>
+    <use href="#title"/>
+  </g>
+  <use href="#title" y="1.7" fill="#616aad"/>
+  <use href="#title" y=".9" fill="#8ba6ef"/>
+  <use href="#title" fill="url(#light)"/>
+</svg>

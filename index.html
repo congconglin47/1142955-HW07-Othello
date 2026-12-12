@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#151d58">
+  <title>黑白棋</title>
+  <link rel="icon" href="assets/white.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="engine.js" defer></script>
+  <script src="audio.js" defer></script>
+  <script src="game.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="music" viewBox="0 0 16 16">
+      <path d="M5 3h4V2h5V1h1v11h-1v1h-3v-1h-1v-2h1V9h2V5H9v1H7v8H6v1H2v-1H1v-3h1v-1h3z"/>
+    </symbol>
+    <symbol id="sound" viewBox="0 0 16 16">
+      <path d="M1 5h3V4h1V3h1V2h2v12H6v-1H5v-1H4v-1H1zM9 6h1V5h1v1h1v4h-1v1h-1v-1H9zM12 3h2v2h1v1h1v4h-1v1h-1v2h-2v-2h1V9h1V7h-1V5h-1z"/>
+    </symbol>
+    <symbol id="help" viewBox="0 0 16 16">
+      <path d="M5 1h6v1h2v2h1v3h-1v1h-2v1H9v2H6V8h1V7h2V6h2V4H5v2H2V3h1V2h2zM6 12h3v3H6z"/>
+    </symbol>
+    <symbol id="restart" viewBox="0 0 16 16">
+      <path d="M1 2h2v2h1V3h2V2h6v1h2v2h1v2h1v4h-1v2h-2v1h-2v1H6v-1H4v-1H3v-2H2V9h3v2h1v1h5v-1h1v-1h1V7h-1V6h-1V5H7v1H6v1h2v1H1z"/>
+    </symbol>
+    <symbol id="exit" viewBox="0 0 16 16">
+      <path d="M1 1h9v4H8V3H3v10h5v-2h2v4H1zM6 7h6V6h-1V5h-1V4h2v1h1v1h1v1h1v2h-1v1h-1v1h-1v1h-2v-1h1v-1h1V9H6z"/>
+    </symbol>
+    <symbol id="spark" viewBox="0 0 9 9">
+      <path d="M4 0h1v2h1v1h1v1h2v1H7v1H6v1H5v2H4V7H3V6H2V5H0V4h2V3h1V2h1z"/>
+    </symbol>
+  </svg>
+  <main>
+    <nav class="tools" aria-label="聲音與說明">
+      <button class="pixel tool" id="toggle-music" aria-label="背景音樂" aria-pressed="true" title="背景音樂">
+        <svg aria-hidden="true"><use href="#music"/></svg>
+      </button>
+      <button class="pixel tool" id="toggle-sound" aria-label="音效" aria-pressed="true" title="音效">
+        <svg aria-hidden="true"><use href="#sound"/></svg>
+      </button>
+      <button class="pixel tool" id="rules" aria-label="遊戲說明" title="遊戲說明">
+        <svg aria-hidden="true"><use href="#help"/></svg>
+      </button>
+    </nav>
+
+    <h1>
+      <span class="crest" aria-hidden="true">
+        <svg><use href="#spark"/></svg><img src="assets/black.svg" alt="">
+      </span>
+      <img class="title" src="assets/title.svg" alt="黑白棋">
+      <span class="crest" aria-hidden="true">
+        <svg><use href="#spark"/></svg><img src="assets/white.svg" alt="">
+      </span>
+    </h1>
+    <div class="game">
+      <div class="board-frame frame">
+        <i class="bolt"></i><i class="bolt"></i><i class="bolt"></i><i class="bolt"></i>
+        <div id="board" aria-label="黑白棋棋盤" role="group"></div>
+      </div>
+      <div class="panel frame">
+        <div class="status" role="status" aria-live="polite" aria-atomic="true">
+          <span id="turn">輪到你了</span>
+          <span id="pass"></span>
+        </div>
+        <div class="scores" aria-live="polite" aria-atomic="true">
+          <div><img src="assets/black.svg" alt="黑棋"><span>玩家</span><strong id="black">02</strong></div>
+          <div><img src="assets/white.svg" alt="白棋"><span>電腦</span><strong id="white">02</strong></div>
+        </div>
+        <div class="settings">
+          <label>電腦難度
+            <span class="select">
+              <select id="level" aria-label="電腦難度">
+                <option value="easy">簡單</option>
+                <option value="normal" selected>普通</option>
+                <option value="hard">困難</option>
+              </select>
+            </span>
+          </label>
+          <label>落子提示<input id="hints" type="checkbox" role="switch" checked></label>
+        </div>
+      </div>
+      <button id="new" class="pixel action primary">
+        <svg aria-hidden="true"><use href="#restart"/></svg>重新開始
+      </button>
+      <button id="end" class="pixel action">
+        <svg aria-hidden="true"><use href="#exit"/></svg>結束遊戲
+      </button>
+    </div>
+  </main>
+  <dialog id="instructions" class="frame" aria-labelledby="rules-title">
+    <h2 id="rules-title">遊戲說明</h2>
+    <p>你執黑棋先下，電腦執白棋。點選有綠色光點的空格落子。</p>
+    <p>新棋子與己方棋子之間，橫、直或斜向夾住的對手棋子都會翻面。每一步至少要翻一顆。</p>
+    <p>無處可下時自動跳過。雙方都無法落子時，棋子多的一方獲勝。</p>
+    <p>也可用方向鍵移動，按 Enter 或空白鍵落子。</p>
+    <form method="dialog"><button class="pixel action primary">知道了</button></form>
+  </dialog>
+  <dialog id="result" class="frame" aria-labelledby="result-title">
+    <h2 id="result-title"></h2>
+    <p id="final-score"></p>
+    <form method="dialog">
+      <button class="pixel action primary" value="new">重新開始</button>
+      <button class="pixel action" value="close">查看棋盤</button>
+    </form>
+  </dialog>
+  <noscript>請啟用 JavaScript 以遊玩黑白棋。</noscript>
+</body>
+</html>
